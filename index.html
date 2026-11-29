@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SS-Calc</title>
+<meta name="description" content="Signos vitales por edad y sexo, crecimiento OMS, IMC, peso ideal y superficie corporal.">
+<meta name="theme-color" content="#EEF3F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1618" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SS-Calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: una columna de 560px pensada para el celular. Paciente arriba, dos pestañas (signos vitales / crecimiento o peso y talla), resultados con tablas, curvas OMS y barras de rango. */
+:root{
+  --bg:#EEF3F3; --surface:#FFFFFF; --field:#F6F9F9; --ink:#13252B; --muted:#56696F; --line:#D3DDDE;
+  --accent:#0E6A6A; --accent-ink:#FFFFFF; --accent-soft:#DCEEED;
+  --low:#2258A3; --low-bg:#E1EAF8; --ok:#22714A; --ok-bg:#DFF0E6; --zone:#BCDFCA;
+  --warn:#935700; --warn-bg:#FBEED6; --high:#B0261B; --high-bg:#FADFDB;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1618; --surface:#132124; --field:#0F1B1D; --ink:#E3EDEE; --muted:#93A8AC; --line:#26393C;
+    --accent:#4DB6B0; --accent-ink:#04201E; --accent-soft:#173634;
+    --low:#8EB5F2; --low-bg:#172A44; --ok:#7DCB9D; --ok-bg:#153323; --zone:#2A5A3E;
+    --warn:#F0B85A; --warn-bg:#38290D; --high:#F38B80; --high-bg:#401819;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1618; --surface:#132124; --field:#0F1B1D; --ink:#E3EDEE; --muted:#93A8AC; --line:#26393C;
+  --accent:#4DB6B0; --accent-ink:#04201E; --accent-soft:#173634;
+  --low:#8EB5F2; --low-bg:#172A44; --ok:#7DCB9D; --ok-bg:#153323; --zone:#2A5A3E;
+  --warn:#F0B85A; --warn-bg:#38290D; --high:#F38B80; --high-bg:#401819;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{color-scheme:light; -webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.45;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+  margin:0; padding-top:calc(20px + env(safe-area-inset-top, 0px)); padding-bottom:calc(40px + env(safe-area-inset-bottom, 0px));
+}
+.app{max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:14px}
+.head{display:flex; flex-direction:column; gap:2px; padding-block:4px 2px}
+.eyebrow{margin:0; font-size:.74rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:500}
+h1{margin:0; font-family:var(--f-display); font-weight:700; font-size:2rem; line-height:1.1; text-wrap:balance}
+h2{margin:0; font-family:var(--f-display); font-weight:600; font-size:1.2rem; line-height:1.2; text-wrap:balance}
+h3{margin:0; font-size:.8rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px; min-width:0}
+.card-head{display:flex; justify-content:space-between; align-items:center; gap:12px}
+.sub{margin:0; color:var(--muted); font-size:.9rem}
+.ghost{font:inherit; font-size:.9rem; font-weight:500; color:var(--accent); background:transparent; border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer}
+.ghost:focus-visible, .tabs button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.field{display:flex; flex-direction:column; gap:6px; min-width:0}
+.flabel{font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+input[type="text"], input[type="date"], .out{
+  font:inherit; font-size:1.05rem; font-variant-numeric:tabular-nums; width:100%; min-width:0; height:46px;
+  padding:0 12px; color:var(--ink); background:var(--field); border:1px solid var(--line); border-radius:9px;
+}
+input[type="text"]:focus, input[type="date"]:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent}
+.out{display:flex; align-items:center; font-weight:600; background:transparent; border-style:dashed}
+.seg{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px; padding:3px; background:var(--field); border:1px solid var(--line); border-radius:10px; min-width:0}
+.seg label{position:relative; display:block}
+.seg input{position:absolute; inset:0; margin:0; opacity:0; cursor:pointer}
+.seg span{display:block; text-align:center; padding:9px 2px; border-radius:7px; font-weight:500; color:var(--muted); font-size:.95rem}
+.seg input:checked + span{background:var(--accent); color:var(--accent-ink)}
+.seg input:focus-visible + span{outline:2px solid var(--accent); outline-offset:2px}
+.two{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
+.unit-in{position:relative}
+.unit-in input{padding-right:2.8rem}
+.unit-in span{position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:.9rem; pointer-events:none}
+.who{margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-weight:500}
+.tag{font-size:.75rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:4px 9px; border-radius:99px; background:var(--accent-soft); color:var(--accent)}
+.err{margin:0; color:var(--high); font-size:.9rem}
+.tabs{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line)}
+.tabs button{font:inherit; font-weight:600; font-size:1rem; padding:12px 6px; background:transparent; color:var(--muted); border:0; border-bottom:3px solid transparent; margin-bottom:-1px; cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
+.panel{display:flex; flex-direction:column; gap:14px}
+.block{display:flex; flex-direction:column; gap:8px}
+.tiles{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px}
+.tile{display:flex; flex-direction:column; gap:2px; padding:9px 10px; background:var(--field); border-radius:10px; min-width:0}
+.tile .k{font-size:.72rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.tile .v{font-family:var(--f-display); font-weight:700; font-size:clamp(.95rem, 4vw, 1.18rem); font-variant-numeric:tabular-nums; line-height:1.2}
+h3 .u{text-transform:none; letter-spacing:0; font-weight:500}
+.tile.mid{background:var(--accent-soft)}
+.tile.mid .k, .tile.mid .v{color:var(--accent)}
+.pairs{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px}
+.pair{display:flex; flex-direction:column; gap:2px; padding:10px 12px; background:var(--field); border-radius:10px; min-width:0}
+.pair .k{font-size:.8rem; color:var(--muted)}
+.pair .v{font-family:var(--f-display); font-weight:700; font-size:1.35rem; font-variant-numeric:tabular-nums}
+.pair .v small{font-family:var(--f-body); font-weight:400; font-size:.8rem; color:var(--muted)}
+.tiny{margin:0; font-size:.82rem; color:var(--muted)}
+.copyrow{display:flex; flex-wrap:wrap; align-items:center; gap:10px}
+.copybox{width:100%; min-height:5.5rem; font:inherit; font-size:.9rem; padding:10px; color:var(--ink); background:var(--field); border:1px solid var(--line); border-radius:9px; resize:vertical}
+.vlist{display:flex; flex-direction:column}
+.vrow{display:grid; grid-template-columns:minmax(0,1fr) 5.4rem 5.2rem; gap:8px 10px; align-items:center; padding-block:12px; border-top:1px solid var(--line)}
+.vrow:first-child{border-top:0; padding-top:4px}
+.vname{display:block; font-weight:600}
+.vref{display:block; font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.pill{justify-self:end; font-size:.78rem; font-weight:600; padding:5px 10px; border-radius:99px; text-align:center; line-height:1.25}
+.pill:empty{display:none}
+.pill.low{background:var(--low-bg); color:var(--low)}
+.pill.ok{background:var(--ok-bg); color:var(--ok)}
+.pill.warn{background:var(--warn-bg); color:var(--warn)}
+.pill.high{background:var(--high-bg); color:var(--high)}
+.pill.info{background:var(--accent-soft); color:var(--accent)}
+.pill.none{background:var(--field); color:var(--muted)}
+.bar{grid-column:1 / -1; position:relative; height:6px; border-radius:99px; background:var(--line); margin-block:6px 2px}
+.bar .zone{position:absolute; top:0; bottom:0; background:var(--zone); border-radius:99px}
+.bar .mark{position:absolute; top:50%; width:14px; height:14px; border-radius:50%; transform:translate(-50%,-50%); border:2px solid var(--surface); background:var(--ok)}
+.bar .mark.low{background:var(--low)} .bar .mark.high{background:var(--high)} .bar .mark.warn{background:var(--warn)}
+.note{margin:0; font-size:.9rem; padding:10px 12px; border-radius:10px}
+.note.low{background:var(--low-bg); color:var(--low)}
+.note.high{background:var(--high-bg); color:var(--high)}
+.big{display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 10px}
+.big .n{font-family:var(--f-display); font-weight:700; font-size:2.8rem; line-height:1; font-variant-numeric:tabular-nums}
+.big small{color:var(--muted); font-size:.95rem}
+.big .pill{align-self:center; margin-left:auto}
+.scale{position:relative; padding-bottom:20px}
+.scale .track{display:flex; height:10px; border-radius:99px; overflow:hidden}
+.scale .track i{display:block; height:100%}
+.scale .z1{background:var(--low-bg); border:1px solid var(--low)} .scale .z2{background:var(--ok-bg); border:1px solid var(--ok)}
+.scale .z3{background:var(--warn-bg); border:1px solid var(--warn)} .scale .z4{background:var(--high-bg); border:1px solid var(--high)}
+.scale .mark{position:absolute; top:5px; width:18px; height:18px; border-radius:50%; background:var(--ink); border:3px solid var(--surface); transform:translate(-50%,-50%)}
+.scale .tick{position:absolute; top:14px; transform:translateX(-50%); font-size:.72rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.rows{display:flex; flex-direction:column}
+.row{display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding-block:9px; border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{color:var(--muted); font-size:.95rem; min-width:0}
+.row .k small{display:block; font-size:.8rem}
+.row .v{font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap}
+.action{margin:0; font-weight:600; padding:10px 12px; border-radius:10px}
+.action.low{background:var(--low-bg); color:var(--low)} .action.ok{background:var(--ok-bg); color:var(--ok)}
+.action.warn{background:var(--warn-bg); color:var(--warn)} .action.high{background:var(--high-bg); color:var(--high)}
+.action.info{background:var(--accent-soft); color:var(--accent)}
+.action small{display:block; font-weight:400; font-size:.86rem; margin-top:2px}
+.formula{margin:0; font-size:.9rem; color:var(--muted)}
+.formula b{color:var(--ink); font-weight:600}
+/* Crecimiento OMS */
+.dx{display:flex; flex-direction:column; gap:8px}
+.gtable{display:flex; flex-direction:column}
+.grow{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; padding-block:11px; border-top:1px solid var(--line)}
+.grow:first-child{border-top:0; padding-top:2px}
+.grow .gname{font-weight:600}
+.grow .gval{font-size:.88rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.grow .gz{grid-row:1 / span 3; grid-column:2; text-align:right; font-variant-numeric:tabular-nums}
+.grow .gz b{display:block; font-family:var(--f-display); font-size:1.5rem; line-height:1.1}
+.grow .gz span{font-size:.8rem; color:var(--muted)}
+.grow .gname, .grow .gval, .grow .pill{grid-column:1}
+.grow .pill{justify-self:start; margin-top:3px}
+.gnote{display:flex; flex-direction:column; gap:4px}
+.chartcard .chart{width:100%; height:auto; display:block}
+.chart text{font-family:var(--f-body); font-size:10px; fill:var(--muted)}
+.chart .grid{stroke:var(--line); stroke-width:1}
+.chart .band{fill:var(--ok-bg)}
+.chart .c0{stroke:var(--ok); stroke-width:2.2; fill:none}
+.chart .c2{stroke:var(--high); stroke-width:1.5; fill:none}
+.chart .c3{stroke:var(--ink); stroke-width:1.2; fill:none}
+.chart .c1{stroke:var(--warn); stroke-width:1.1; stroke-dasharray:4 3; fill:none}
+.chart .zl{font-size:9.5px; font-weight:600}
+.chart .zl0{fill:var(--ok)} .chart .zl2{fill:var(--high)} .chart .zl3{fill:var(--ink)} .chart .zl1{fill:var(--warn)}
+.chart .guide{stroke:var(--accent); stroke-width:1; stroke-dasharray:3 3}
+.chart .pt{fill:var(--accent); stroke:var(--surface); stroke-width:2.5}
+.chart .ptlabel{fill:var(--accent); font-weight:600; font-size:10.5px}
+.legend{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.8rem; color:var(--muted)}
+.legend i{display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px}
+.legend .l0{background:var(--ok)} .legend .l2{background:var(--high)} .legend .l3{background:var(--ink)} .legend .l1{background:var(--warn)}
+.legend .lp{width:9px; height:9px; border-radius:50%; background:var(--accent)}
+.src{font-size:.8rem; color:var(--muted); display:flex; flex-direction:column; gap:4px; padding-inline:2px}
+.src p{margin:0}
+@media (max-width:370px){
+  .vrow{grid-template-columns:minmax(0,1fr) 5rem; }
+  .vrow .pill{grid-column:1 / -1; justify-self:start}
+  .pairs{grid-template-columns:1fr}
+  .tile .v{font-size:1.02rem}
+}
+@media (prefers-reduced-motion: no-preference){
+  .bar .mark, .scale .mark{transition:left .2s ease}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="head">
+    <p class="eyebrow">Signos vitales · Crecimiento OMS · IMC · Superficie corporal</p>
+    <h1>SS-Calc</h1>
+  </header>
+
+  <section class="card" aria-labelledby="h-pac">
+    <div class="card-head">
+      <h2 id="h-pac">Paciente</h2>
+      <button type="button" class="ghost" id="clear">Limpiar</button>
+    </div>
+
+    <div class="field">
+      <span class="flabel" id="l-sexo">Sexo</span>
+      <div class="seg" role="radiogroup" aria-labelledby="l-sexo">
+        <label><input type="radio" name="sexo" id="sx-f" value="F" checked><span>Femenino</span></label>
+        <label><input type="radio" name="sexo" id="sx-m" value="M"><span>Masculino</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="flabel" id="l-edad">Edad</span>
+      <div class="seg" role="radiogroup" aria-labelledby="l-edad">
+        <label><input type="radio" name="unidad" id="u-d" value="d"><span>Días</span></label>
+        <label><input type="radio" name="unidad" id="u-m" value="m"><span>Meses</span></label>
+        <label><input type="radio" name="unidad" id="u-a" value="a" checked><span>Años</span></label>
+        <label><input type="radio" name="unidad" id="u-f" value="f"><span>Fecha</span></label>
+      </div>
+      <input type="text" id="edad" inputmode="decimal" autocomplete="off" placeholder="Edad en años" aria-labelledby="l-edad">
+      <input type="date" id="fnac" aria-label="Fecha de nacimiento" hidden>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label class="flabel" for="peso">Peso</label>
+        <div class="unit-in"><input type="text" id="peso" inputmode="decimal" autocomplete="off"><span>kg</span></div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="talla" id="l-talla">Talla</label>
+        <div class="unit-in"><input type="text" id="talla" inputmode="decimal" autocomplete="off"><span>cm</span></div>
+      </div>
+    </div>
+
+    <p class="who" id="who"></p>
+    <p class="err" id="err" hidden></p>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Secciones">
+    <button type="button" role="tab" id="t-sv" aria-selected="true" aria-controls="p-sv">Signos vitales</button>
+    <button type="button" role="tab" id="t-pt" aria-selected="false" aria-controls="p-pt">Peso y talla</button>
+  </div>
+
+  <section class="panel" id="p-sv" role="tabpanel" aria-labelledby="t-sv">
+    <div class="card">
+      <h2>Valores normales para la edad</h2>
+      <p class="sub" id="ref-sub"></p>
+      <div id="ref-body" class="block"></div>
+      <div class="copyrow" id="copyrow" hidden>
+        <button type="button" class="ghost" id="copy">Copiar para el expediente</button>
+        <span class="tiny" id="copy-msg"></span>
+      </div>
+      <textarea class="copybox" id="copy-box" readonly hidden aria-label="Texto para el expediente"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Valores del paciente</h2>
+      <p class="sub">Escribe lo que mediste y se compara con la referencia.</p>
+      <div class="vlist">
+        <div class="vrow">
+          <label for="v-pas"><span class="vname">Sistólica</span><span class="vref" id="r-pas"></span></label>
+          <input type="text" id="v-pas" inputmode="decimal" autocomplete="off" placeholder="mmHg">
+          <span class="pill" id="s-pas"></span>
+          <div class="bar" id="b-pas" hidden><span class="zone"></span><span class="mark"></span></div>
+        </div>
+        <div class="vrow">
+          <label for="v-pad"><span class="vname">Diastólica</span><span class="vref" id="r-pad"></span></label>
+          <input type="text" id="v-pad" inputmode="decimal" autocomplete="off" placeholder="mmHg">
+          <span class="pill" id="s-pad"></span>
+          <div class="bar" id="b-pad" hidden><span class="zone"></span><span class="mark"></span></div>
+        </div>
+        <div class="vrow">
+          <div><span class="vname">PAM</span><span class="vref" id="r-pam"></span></div>
+          <output class="out" id="v-pam" aria-live="polite">—</output>
+          <span class="pill" id="s-pam"></span>
+          <div class="bar" id="b-pam" hidden><span class="zone"></span><span class="mark"></span></div>
+        </div>
+        <div class="vrow">
+          <label for="v-fc"><span class="vname">Frec. cardíaca</span><span class="vref" id="r-fc"></span></label>
+          <input type="text" id="v-fc" inputmode="decimal" autocomplete="off" placeholder="lpm">
+          <span class="pill" id="s-fc"></span>
+          <div class="bar" id="b-fc" hidden><span class="zone"></span><span class="mark"></span></div>
+        </div>
+        <div class="vrow">
+          <label for="v-fr"><span class="vname">Frec. respiratoria</span><span class="vref" id="r-fr"></span></label>
+          <input type="text" id="v-fr" inputmode="decimal" autocomplete="off" placeholder="rpm">
+          <span class="pill" id="s-fr"></span>
+          <div class="bar" id="b-fr" hidden><span class="zone"></span><span class="mark"></span></div>
+        </div>
+      </div>
+      <p class="action" id="pa-class" hidden></p>
+      <p class="note" id="pam-note" hidden></p>
+    </div>
+  </section>
+
+  <section class="panel" id="p-pt" role="tabpanel" aria-labelledby="t-pt" hidden>
+    <div id="growth" class="panel" hidden>
+      <div class="card">
+        <h2>Valoración nutricional</h2>
+        <p class="sub" id="g-sub"></p>
+        <div class="dx" id="g-dx"></div>
+        <div class="gtable" id="g-rows"></div>
+        <div class="gnote" id="g-notes"></div>
+      </div>
+      <div class="panel" id="g-charts"></div>
+    </div>
+
+    <div class="card" id="imc-card">
+      <h2>Índice de masa corporal</h2>
+      <div class="big"><span class="n" id="imc-v">—</span><small>kg/m²</small><span class="pill" id="imc-p"></span></div>
+      <div class="scale" id="imc-scale" hidden>
+        <div class="track"><i class="z1" style="width:19.70%"></i><i class="z2" style="width:19.70%"></i><i class="z3" style="width:15.15%"></i><i class="z4" style="width:45.45%"></i></div>
+        <span class="tick" style="left:19.70%">18,5</span><span class="tick" style="left:39.39%">25</span><span class="tick" style="left:54.55%">30</span><span class="tick" style="left:69.70%">35</span><span class="tick" style="left:84.85%">40</span>
+        <span class="mark" id="imc-mark"></span>
+      </div>
+      <p class="action" id="imc-action" hidden></p>
+      <p class="formula" id="imc-note"></p>
+    </div>
+
+    <div class="card" id="pi-card">
+      <h2>Peso ideal</h2>
+      <div class="rows" id="pi-rows"></div>
+      <p class="formula" id="pi-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>Superficie corporal</h2>
+      <div class="big"><span class="n" id="sc-v">—</span><small>m²</small></div>
+      <p class="formula" id="sc-f"></p>
+      <p class="formula" id="sc-alt" hidden></p>
+    </div>
+  </section>
+
+  <footer class="src">
+    <p>Presión arterial de 1 semana a 18 años: tabla de presión arterial media de mujeres y hombres. FC y FR: The Harriet Lane Handbook, 21.ª ed., 2018.</p>
+    <p>Crecimiento: Patrones de Crecimiento Infantil de la OMS 2006 (0 a 5 años) y Referencia de Crecimiento de la OMS 2007 (5 a 19 años), tablas oficiales de los programas Anthro y AnthroPlus de la OMS.</p>
+    <p>Adultos: presión arterial según JNC 7 e IMC según la OMS. Pediátrico se toma hasta los 18 años, igual que la tabla.</p>
+  </footer>
+</div>
+
+<script>
+/* Motor de valoración del crecimiento OMS (método LMS).
+   0–5 años: Patrones de Crecimiento Infantil OMS 2006, edad en días.
+   5–19 años: Referencia de Crecimiento OMS 2007, edad en meses con interpolación.
+   Mismas reglas que los paquetes oficiales anthro y anthroplus de la OMS. */
+var Growth = (function () {
+  var T = null;
+  var DAYS_PER_MONTH = 30.4375;
+
+  function setData(d) { T = d; }
+  function ready() { return !!T; }
+
+  function lmsAt(tab, sex, i) {
+    var d = T[tab][sex];
+    if (i < 0 || i >= d.m.length) return null;
+    var l = Array.isArray(d.l) ? +d.l[i] : +d.l;
+    return [l, +d.m[i], +d.s[i]];
+  }
+  // posición fraccionaria: interpola L, M y S entre dos filas
+  function lmsInterp(tab, sex, pos) {
+    var i = Math.floor(pos + 1e-9), f = pos - i;
+    var a = lmsAt(tab, sex, i);
+    if (!a) return null;
+    if (f <= 1e-9) return a;
+    var b = lmsAt(tab, sex, i + 1);
+    if (!b) return null;
+    return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), a[2] + f * (b[2] - a[2])];
+  }
+  function valueAt(lms, z) { // medida que corresponde a un puntaje Z
+    var l = lms[0], m = lms[1], s = lms[2];
+    if (Math.abs(l) < 1e-12) return m * Math.exp(s * z);
+    return m * Math.pow(1 + l * s * z, 1 / l);
+  }
+  function zRaw(y, lms) {
+    var l = lms[0], m = lms[1], s = lms[2];
+    if (Math.abs(l) < 1e-12) return Math.log(y / m) / s;
+    return (Math.pow(y / m, l) - 1) / (s * l);
+  }
+  // Ajuste OMS para indicadores de peso cuando |Z| > 3
+  function zAdjusted(y, lms) {
+    var z = zRaw(y, lms);
+    if (z > 3) {
+      var p3 = valueAt(lms, 3), p2 = valueAt(lms, 2);
+      z = 3 + (y - p3) / (p3 - p2);
+    } else if (z < -3) {
+      var n3 = valueAt(lms, -3), n2 = valueAt(lms, -2);
+      z = -3 + (y - n3) / (n2 - n3);
+    }
+    return z;
+  }
+  function round2(z) { return Math.round(z * 100) / 100; }
+  function roundHalfUp(x) { var f = Math.floor(x); return (x - f >= 0.5) ? f + 1 : f; }
+
+  // percentil a partir de Z (función de distribución normal)
+  function percentile(z) {
+    var t = 1 / (1 + 0.2316419 * Math.abs(z));
+    var d = 0.3989422804014327 * Math.exp(-z * z / 2);
+    var p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return (z > 0 ? 1 - p : p) * 100;
+  }
+
+  /* Ubica la tabla y la posición para una edad.
+     Devuelve {tab, pos} o null si la edad está fuera del rango del indicador. */
+  function agePos(ind, ageDays) {
+    var d = roundHalfUp(ageDays);
+    if (d <= 1826) {
+      var tab = { wfa: 'wfa', lhfa: 'lhfa', bmi: 'bmi' }[ind];
+      return { tab: tab, pos: d, ref: '2006' };
+    }
+    var months = ageDays / DAYS_PER_MONTH;
+    var t07 = { wfa: ['wfa07', 121], lhfa: ['hfa07', 229], bmi: ['bfa07', 229] }[ind];
+    if (months < 60 || months >= t07[1]) return null;
+    return { tab: t07[0], pos: months - 60, ref: '2007' };
+  }
+  function lenPos(ageDays, len) {
+    var d = roundHalfUp(ageDays);
+    if (d > 1826) return { err: 'edad' };
+    var useL = d < 731;
+    var lo = useL ? 45 : 65, hi = useL ? 110 : 120;
+    if (len < lo || len > hi) return { err: 'rango', lo: lo, hi: hi, tab: useL ? 'wfl' : 'wfh' };
+    var low = Math.floor(len * 10 + 1e-9) / 10;
+    var pos = Math.round((low - lo) * 10) + (len - low) / 0.1;
+    return { tab: useL ? 'wfl' : 'wfh', pos: pos, lo: lo, hi: hi };
+  }
+
+  // Calcula los cuatro indicadores. sex: '1' niño, '2' niña. talla en cm, peso en kg.
+  function assess(sex, ageDays, weight, height) {
+    var out = {};
+    function fill(key, value, lms, adjusted, extra) {
+      var r = { key: key, value: value, lms: lms };
+      if (value != null && lms) {
+        var z = adjusted ? zAdjusted(value, lms) : zRaw(value, lms);
+        r.z = round2(z);
+        r.p = percentile(r.z);
+      }
+      for (var k in extra) r[k] = extra[k];
+      return r;
+    }
+    // Peso para la edad
+    var a = agePos('wfa', ageDays);
+    if (!a) out.wfa = { key: 'wfa', na: 'edad' };
+    else out.wfa = fill('wfa', weight, lmsInterp(a.tab, sex, a.pos), true, { ref: a.ref });
+    // Longitud/talla para la edad
+    a = agePos('lhfa', ageDays);
+    if (!a) out.lhfa = { key: 'lhfa', na: 'edad' };
+    else out.lhfa = fill('lhfa', height, lmsInterp(a.tab, sex, a.pos), false, { ref: a.ref });
+    // Peso para la longitud/talla
+    if (height == null) out.wflh = { key: 'wflh', na: 'talla', tab: roundHalfUp(ageDays) < 731 ? 'wfl' : 'wfh' };
+    else {
+      var lp = lenPos(ageDays, height);
+      if (lp.err === 'edad') out.wflh = { key: 'wflh', na: 'edad' };
+      else if (lp.err) out.wflh = { key: 'wflh', na: 'rango', lo: lp.lo, hi: lp.hi, tab: lp.tab };
+      else out.wflh = fill('wflh', weight, lmsInterp(lp.tab, sex, lp.pos), true, { tab: lp.tab, x: height });
+    }
+    // IMC para la edad
+    a = agePos('bmi', ageDays);
+    var bmi = (weight != null && height != null) ? weight / Math.pow(height / 100, 2) : null;
+    if (!a) out.bmi = { key: 'bmi', na: 'edad' };
+    else out.bmi = fill('bmi', bmi, lmsInterp(a.tab, sex, a.pos), true, { ref: a.ref });
+    out.ref = roundHalfUp(ageDays) <= 1826 ? '2006' : '2007';
+    return out;
+  }
+
+  // Clasificación OMS. Devuelve [nivel, etiqueta].
+  function classify(key, z, ref) {
+    if (z == null) return null;
+    if (key === 'wfa') {
+      if (z < -3) return ['high', 'Bajo peso severo'];
+      if (z < -2) return ['warn', 'Bajo peso'];
+      if (z > 1) return ['info', 'Revisar con ' + (ref === '2006' ? 'peso/talla' : 'IMC')];
+      return ['ok', 'Normal'];
+    }
+    if (key === 'lhfa') {
+      if (z < -3) return ['high', 'Talla baja severa'];
+      if (z < -2) return ['warn', 'Talla baja'];
+      if (z > 3) return ['info', 'Muy alto'];
+      return ['ok', 'Normal'];
+    }
+    if (key === 'wflh' || (key === 'bmi' && ref === '2006')) {
+      if (z < -3) return ['high', 'Emaciación severa'];
+      if (z < -2) return ['warn', 'Emaciación'];
+      if (z > 3) return ['high', 'Obesidad'];
+      if (z > 2) return ['warn', 'Sobrepeso'];
+      if (z > 1) return ['info', 'Riesgo de sobrepeso'];
+      return ['ok', 'Normal'];
+    }
+    // IMC para la edad, 5 a 19 años
+    if (z < -3) return ['high', 'Delgadez severa'];
+    if (z < -2) return ['warn', 'Delgadez'];
+    if (z > 2) return ['high', 'Obesidad'];
+    if (z > 1) return ['warn', 'Sobrepeso'];
+    return ['ok', 'Normal'];
+  }
+
+  return {
+    setData: setData, ready: ready, assess: assess, classify: classify,
+    lmsAt: lmsAt, lmsInterp: lmsInterp, valueAt: valueAt, percentile: percentile,
+    roundHalfUp: roundHalfUp, DAYS_PER_MONTH: DAYS_PER_MONTH
+  };
+})();
+
+</script>
+<script>
+(function(){
+  // [edad, PAS mín, PAD mín, PAS media, PAD media, PAS máx, PAD máx, PAM mín, PAM media, PAM máx]
+  var PA = {
+    F: [
+      ['Menor de 7 días',62.5,42.1,71.8,50.5,81.1,58.9,48.9,57.6,66.3],
+      ['8 a 30 días',69.7,39.2,81.7,50.7,93.7,62.2,49.4,61.1,72.7],
+      ['1 a 5 meses',79.8,38.9,92.0,49.5,104.2,60.1,52.5,63.7,74.8],
+      ['6 a 11 meses',79.9,42.9,94.5,52.5,109.1,62.1,55.2,66.5,77.8],
+      ['1 año',80.2,43.2,93.0,52.4,105.8,61.6,55.5,65.9,76.3],
+      ['2 años',83.7,48.2,94.6,57.0,105.5,65.8,60.1,69.5,79.1],
+      ['3 años',79.9,45.3,92.6,55.1,105.3,64.9,56.8,67.6,78.4],
+      ['4 años',77.6,45.3,90.7,54.5,103.8,63.7,56.1,66.6,77.1],
+      ['5 años',83.5,47.4,94.1,57.3,104.7,67.2,59.4,69.6,79.7],
+      ['6 años',84.9,49.1,95.5,59.3,106.1,69.5,61.1,71.4,81.7],
+      ['7 años',86.1,49.4,96.4,59.7,106.7,70.0,61.6,71.9,82.2],
+      ['8 años',88.0,50.9,98.3,61.0,108.6,71.1,63.3,73.4,83.6],
+      ['9 años',89.4,52.5,100.2,62.7,111.0,72.9,64.8,75.2,85.6],
+      ['10 años',90.9,53.2,101.8,63.1,112.7,73.0,65.8,76.1,86.2],
+      ['11 años',93.5,54.4,104.6,64.5,115.7,74.6,67.4,77.9,88.3],
+      ['12 años',96.0,57.4,107.5,67.1,119.0,76.8,70.3,80.6,90.7],
+      ['13 años',95.1,56.7,107.2,67.4,119.3,78.1,69.5,80.7,91.8],
+      ['14 años',96.0,57.0,107.8,67.6,119.6,78.2,70.1,81.1,92.1],
+      ['15 años',96.1,56.0,107.5,66.2,118.9,76.4,69.4,80.1,90.6],
+      ['16 años',97.9,56.3,109.1,67.0,120.3,77.7,70.2,81.1,91.9],
+      ['17 años',98.8,57.5,109.9,67.6,121.0,77.7,71.3,81.7,92.1],
+      ['18 años',99.1,57.0,110.0,67.4,120.9,77.8,71.1,81.6,92.2]
+    ],
+    M: [
+      ['Menor de 7 días',63.1,42.2,72.5,51.1,82.3,60.0,49.2,58.3,67.4],
+      ['8 a 30 días',79.9,39.1,82.0,50.3,93.1,61.5,52.7,60.9,72.1],
+      ['1 a 5 meses',81.8,36.6,93.0,47.8,105.9,59.0,51.1,62.9,74.6],
+      ['6 a 11 meses',80.6,43.3,95.4,53.3,110.2,63.2,55.8,67.3,78.9],
+      ['1 año',81.4,44.0,93.6,53.0,105.8,62.0,56.5,66.5,76.6],
+      ['2 años',84.2,47.9,95.0,56.5,105.8,65.1,60.1,69.3,78.7],
+      ['3 años',80.8,44.9,93.5,54.3,106.2,63.7,56.9,67.4,77.9],
+      ['4 años',78.7,44.5,90.8,53.9,102.9,63.3,55.9,66.2,76.5],
+      ['5 años',83.4,47.7,94.3,57.4,105.2,67.1,59.6,69.7,79.8],
+      ['6 años',86.1,48.5,96.2,58.5,106.3,68.5,61.1,71.1,81.1],
+      ['7 años',87.4,50.5,97.8,60.7,108.2,70.9,62.8,73.1,83.3],
+      ['8 años',88.7,51.6,98.7,61.6,108.7,71.6,64.1,74.1,84.1],
+      ['9 años',90.6,52.6,100.7,62.6,110.1,72.6,65.3,75.3,85.1],
+      ['10 años',91.4,54.1,101.9,63.6,112.4,73.1,66.5,76.4,86.2],
+      ['11 años',92.4,53.6,103.2,63.4,114.0,73.2,66.5,76.7,86.8],
+      ['12 años',95.0,55.8,105.8,65.6,116.6,75.4,68.9,79.1,88.9],
+      ['13 años',95.2,54.7,107.8,65.5,120.4,76.3,68.2,79.6,91.1],
+      ['14 años',97.2,55.3,110.1,66.2,123.0,77.1,69.3,80.8,92.4],
+      ['15 años',100.5,55.2,113.0,66.2,125.5,77.2,70.3,81.8,93.3],
+      ['16 años',102.4,56.3,114.7,67.4,127.0,78.5,71.7,83.2,94.7],
+      ['17 años',105.4,59.8,117.6,70.2,129.8,80.6,75.1,86.1,97.1],
+      ['18 años',106.3,61.8,118.7,71.9,131.1,82.0,76.6,87.5,98.4]
+    ]
+  };
+  // [grupo, FC mín, FC máx, FR mín, FR máx] — Harriet Lane 21.ª ed.
+  var FCFR = [
+    ['0 a 3 meses',110,160,30,60],
+    ['3 a 6 meses',110,150,30,45],
+    ['6 a 12 meses',90,130,25,40],
+    ['1 a 3 años',80,125,20,30],
+    ['3 a 6 años',70,115,20,25],
+    ['6 a 12 años',60,100,14,22],
+    ['mayor de 12 años',60,100,12,18]
+  ];
+  var WORD = {low:'Bajo', ok:'Normal', high:'Alto', warn:'Elevada'};
+  var DPM = 30.4375;
+  var omsState = 'loading';
+  var copyText = '';
+
+  function $(id){ return document.getElementById(id); }
+  function num(s){
+    s = String(s == null ? '' : s).trim().replace(',', '.');
+    if (s === '') return null;
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+  function fmt(n, d){ return n.toFixed(d == null ? 1 : d).replace('.', ','); }
+  function fmtAge(n){ return Number.isInteger(n) ? String(n) : fmt(n, 1); }
+  function fmtZ(z){ if (Math.abs(z) < 0.005) return '0,00'; return (z > 0 ? '+' : '−') + fmt(Math.abs(z), 2); }
+  function fmtP(p){
+    if (p < 0.1) return 'P <0,1';
+    if (p > 99.9) return 'P >99,9';
+    if (p < 1 || p > 99) return 'P ' + fmt(p, 1);
+    return 'P ' + Math.round(p);
+  }
+  function radio(name){ return document.querySelector('input[name="' + name + '"]:checked').value; }
+  function status(v, lo, hi){ return v < lo ? 'low' : (v > hi ? 'high' : 'ok'); }
+  function setPill(el, st, text){ el.className = 'pill' + (st ? ' ' + st : ''); el.textContent = st ? (text || WORD[st]) : ''; }
+  function valid(v){ return v !== null && !isNaN(v) && v > 0; }
+  function plural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
+
+  function todayUTC(){ var t = new Date(); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); }
+  function ageText(days){
+    var y = Math.floor(days / 365.25);
+    var rest = days - y * 365.25;
+    var m = Math.floor(rest / DPM);
+    var d = Math.round(rest - m * DPM);
+    if (y >= 1) return plural(y, 'año', 'años') + (m ? ' y ' + plural(m, 'mes', 'meses') : '');
+    if (m >= 1) return plural(m, 'mes', 'meses') + (d ? ' y ' + plural(d, 'día', 'días') : '');
+    return plural(d, 'día', 'días');
+  }
+
+  function getAge(){
+    var u = radio('unidad'), days, months, years, label;
+    if (u === 'f'){
+      var s = $('fnac').value;
+      if (!s) return {empty:true};
+      var p = s.split('-');
+      var dob = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+      days = Math.round((todayUTC() - dob) / 86400000);
+      if (!(days >= 0)) return {bad:true};
+      months = days / DPM; years = days / 365.25;
+      label = ageText(days);
+    } else {
+      var v = num($('edad').value);
+      if (v === null) return {empty:true};
+      if (isNaN(v) || v < 0) return {bad:true};
+      months = u === 'd' ? v / DPM : (u === 'm' ? v : v * 12);
+      days = u === 'd' ? v : months * DPM;
+      years = months / 12;
+      var word = u === 'd' ? (v === 1 ? 'día' : 'días') : (u === 'm' ? (v === 1 ? 'mes' : 'meses') : (v === 1 ? 'año' : 'años'));
+      label = fmtAge(v) + ' ' + word;
+    }
+    if (years > 120) return {bad:true};
+    var child = years < 19;
+    var pa = -1;
+    if (child){
+      if (days <= 7) pa = 0;
+      else if (days <= 30) pa = 1;
+      else if (months < 6) pa = 2;
+      else if (months < 12) pa = 3;
+      else pa = Math.min(21, 3 + Math.floor(years));
+    }
+    var fc;
+    if (months < 3) fc = 0;
+    else if (months < 6) fc = 1;
+    else if (months < 12) fc = 2;
+    else if (years < 3) fc = 3;
+    else if (years < 6) fc = 4;
+    else if (Math.floor(years) <= 12) fc = 5;
+    else fc = 6;
+    return {months:months, days:days, years:years, child:child, pa:pa, fc:fc, label:label};
+  }
+
+  function getBody(){
+    var p = num($('peso').value), t = num($('talla').value), errs = [];
+    if (p !== null && (isNaN(p) || p <= 0 || p > 400)) { errs.push('Revisa el peso: escríbelo en kilos, por ejemplo 16,5.'); p = null; }
+    if (t !== null && !isNaN(t) && t > 0 && t < 3) t = t * 100; // escribieron metros
+    if (t !== null && (isNaN(t) || t < 30 || t > 250)) { errs.push('Revisa la talla: escríbela en centímetros, por ejemplo 102.'); t = null; }
+    return {p:p, t:t, errs:errs};
+  }
+
+  /* ---------- Signos vitales ---------- */
+  function drawBar(key, lo, hi, val, st){
+    var bar = $('b-' + key);
+    if (val === null){ bar.hidden = true; return; }
+    var span = hi - lo, a = Math.min(lo - span * 0.5, val), b = Math.max(hi + span * 0.5, val);
+    var pct = function(x){ return ((x - a) / (b - a) * 100).toFixed(2) + '%'; };
+    var zone = bar.querySelector('.zone'), mark = bar.querySelector('.mark');
+    zone.style.left = pct(lo);
+    zone.style.width = ((hi - lo) / (b - a) * 100).toFixed(2) + '%';
+    mark.style.left = pct(val);
+    mark.className = 'mark ' + st;
+    bar.hidden = false;
+  }
+  function fmtRange(lo, hi){
+    var d = (Number.isInteger(lo) && Number.isInteger(hi)) ? 0 : 1;
+    return fmt(lo, d) + ' – ' + fmt(hi, d);
+  }
+  function vital(key, lo, hi, unit, refText){
+    $('r-' + key).textContent = refText || (fmtRange(lo, hi) + ' ' + unit);
+    var v = num($('v-' + key).value);
+    if (!valid(v)){ setPill($('s-' + key), null); drawBar(key, lo, hi, null); return null; }
+    var st = status(v, lo, hi);
+    setPill($('s-' + key), st);
+    drawBar(key, lo, hi, v, st);
+    return v;
+  }
+  function tri(min, mid, max){ return 'Mín ' + min + ' · Media ' + mid + ' · Máx ' + max; }
+  function clearVitals(){
+    ['pas','pad','pam','fc','fr'].forEach(function(k){ $('r-' + k).textContent = ''; setPill($('s-' + k), null); $('b-' + k).hidden = true; });
+    $('v-pam').textContent = '—';
+    $('pa-class').hidden = true; $('pam-note').hidden = true;
+  }
+  function adultCat(v, cuts){
+    if (v < cuts[0]) return 'low';
+    if (v < cuts[1]) return 'ok';
+    if (v < cuts[2]) return 'warn';
+    return 'high';
+  }
+  function jnc(pas, pad){
+    var s = pas >= 160 ? 3 : pas >= 140 ? 2 : pas >= 120 ? 1 : 0;
+    var d = pad >= 100 ? 3 : pad >= 90 ? 2 : pad >= 80 ? 1 : 0;
+    var g = Math.max(s, d);
+    if (g === 0 && (pas < 90 || pad < 60)) return ['low', 'Hipotensión (menos de 90/60 mmHg)'];
+    return [['ok','Presión normal'], ['warn','Prehipertensión'], ['high','Hipertensión estadio 1'], ['high','Hipertensión estadio 2']][g];
+  }
+  function tile(k, v, mid){ return '<div class="tile' + (mid ? ' mid' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
+
+  function renderVitals(age, sex){
+    var refBody = $('ref-body'), sub = $('ref-sub');
+    copyText = '';
+    if (age.empty || age.bad){
+      sub.textContent = age.bad ? 'Revisa la edad.' : 'Escribe la edad para ver la referencia.';
+      refBody.innerHTML = '';
+      $('copyrow').hidden = true; $('copy-box').hidden = true;
+      clearVitals();
+      return;
+    }
+    var f = FCFR[age.fc];
+    var pas, pad, pam = null, pamSt = null;
+    $('pam-note').hidden = true;
+    $('pa-class').hidden = true;
+    var lines = [];
+
+    if (age.child){
+      var r = PA[sex][age.pa];
+      sub.textContent = 'Fila de la tabla de presión: ' + r[0] + ' (' + (sex === 'F' ? 'mujeres' : 'hombres') + '). FC y FR: grupo de ' + f[0] + '.';
+      var sd = function(i){ return fmt(r[i]) + '/' + fmt(r[i + 1]); };
+      var sdh = function(i){ return fmt(r[i]) + '/<wbr>' + fmt(r[i + 1]); };
+      refBody.innerHTML =
+        '<div class="block"><h3>Presión arterial sistólica/diastólica <span class="u">(mmHg)</span></h3><div class="tiles">' +
+          tile('Mínima', sdh(1)) + tile('Media', sdh(3), true) + tile('Máxima', sdh(5)) + '</div></div>' +
+        '<div class="block"><h3>Presión arterial media <span class="u">(mmHg)</span></h3><div class="tiles">' +
+          tile('Mínima', fmt(r[7])) + tile('Media', fmt(r[8]), true) + tile('Máxima', fmt(r[9])) + '</div></div>' +
+        '<div class="pairs">' +
+          '<div class="pair"><span class="k">Frecuencia cardíaca</span><span class="v">' + f[1] + '–' + f[2] + ' <small>lpm</small></span></div>' +
+          '<div class="pair"><span class="k">Frecuencia respiratoria</span><span class="v">' + f[3] + '–' + f[4] + ' <small>rpm</small></span></div>' +
+        '</div>' +
+        '<p class="tiny">Toma la PAM cada 15 minutos en casos graves y hasta cada 4 horas en pacientes estables, según su condición.</p>';
+      lines.push('PA mínima ' + sd(1) + ' mmHg, media ' + sd(3) + ' mmHg, máxima ' + sd(5) + ' mmHg.');
+      lines.push('PAM mínima ' + fmt(r[7]) + ' mmHg, media ' + fmt(r[8]) + ' mmHg, máxima ' + fmt(r[9]) + ' mmHg.');
+      lines.push('FC ' + f[1] + '–' + f[2] + ' lpm. FR ' + f[3] + '–' + f[4] + ' rpm.');
+
+      pas = vital('pas', r[1], r[5], 'mmHg', tri(fmt(r[1]), fmt(r[3]), fmt(r[5])) + ' mmHg');
+      pad = vital('pad', r[2], r[6], 'mmHg', tri(fmt(r[2]), fmt(r[4]), fmt(r[6])) + ' mmHg');
+      $('r-pam').textContent = tri(fmt(r[7]), fmt(r[8]), fmt(r[9])) + ' mmHg';
+      if (pas !== null && pad !== null && pas > pad){
+        pam = pad + (pas - pad) / 3;
+        pamSt = status(pam, r[7], r[9]);
+        $('v-pam').textContent = fmt(pam);
+        setPill($('s-pam'), pamSt);
+        drawBar('pam', r[7], r[9], pam, pamSt);
+        if (pamSt === 'low'){
+          $('pam-note').className = 'note low';
+          $('pam-note').textContent = 'La PAM está por debajo de la mínima para la edad. Según la nota de la tabla, se inicia la infusión de cristaloides según el protocolo.';
+          $('pam-note').hidden = false;
+        } else if (pamSt === 'high'){
+          $('pam-note').className = 'note high';
+          $('pam-note').textContent = 'La PAM está por encima de la máxima para la edad. Según la nota de la tabla, se suspende la infusión de líquidos para evitar sobrecarga de volumen.';
+          $('pam-note').hidden = false;
+        }
+      } else {
+        $('v-pam').textContent = '—'; setPill($('s-pam'), null); drawBar('pam', 0, 1, null);
+      }
+    } else {
+      sub.textContent = 'Adulto. Tu tabla de presión llega hasta los 18 años; aquí se usa JNC 7. FC y FR de la tabla (mayor de 12 años).';
+      refBody.innerHTML =
+        '<div class="pairs">' +
+        '<div class="pair"><span class="k">Presión arterial normal</span><span class="v">&lt;120/80 <small>mmHg</small></span></div>' +
+        '<div class="pair"><span class="k">PAM, referencia general</span><span class="v">70–100 <small>mmHg</small></span></div>' +
+        '<div class="pair"><span class="k">Frecuencia cardíaca</span><span class="v">' + f[1] + '–' + f[2] + ' <small>lpm</small></span></div>' +
+        '<div class="pair"><span class="k">Frecuencia respiratoria</span><span class="v">' + f[3] + '–' + f[4] + ' <small>rpm</small></span></div>' +
+        '</div>';
+      lines.push('PA normal menor de 120/80 mmHg (JNC 7). PAM 70–100 mmHg.');
+      lines.push('FC ' + f[1] + '–' + f[2] + ' lpm. FR ' + f[3] + '–' + f[4] + ' rpm.');
+      $('r-pas').textContent = 'Normal 90 – 119 mmHg';
+      $('r-pad').textContent = 'Normal 60 – 79 mmHg';
+      $('r-pam').textContent = '70 – 100 mmHg';
+      pas = num($('v-pas').value); pad = num($('v-pad').value);
+      if (valid(pas)){ var s1 = adultCat(pas, [90,120,140]); setPill($('s-pas'), s1, s1 === 'high' ? 'Alta' : s1 === 'low' ? 'Baja' : null); drawBar('pas', 90, 120, pas, s1); }
+      else { pas = null; setPill($('s-pas'), null); drawBar('pas', 0, 1, null); }
+      if (valid(pad)){ var s2 = adultCat(pad, [60,80,90]); setPill($('s-pad'), s2, s2 === 'high' ? 'Alta' : s2 === 'low' ? 'Baja' : null); drawBar('pad', 60, 80, pad, s2); }
+      else { pad = null; setPill($('s-pad'), null); drawBar('pad', 0, 1, null); }
+      if (pas !== null && pad !== null && pas > pad){
+        pam = pad + (pas - pad) / 3;
+        pamSt = status(pam, 70, 100);
+        $('v-pam').textContent = fmt(pam);
+        setPill($('s-pam'), pamSt);
+        drawBar('pam', 70, 100, pam, pamSt);
+        var c = jnc(pas, pad);
+        $('pa-class').className = 'action ' + c[0];
+        $('pa-class').textContent = 'Clasificación (JNC 7): ' + c[1];
+        $('pa-class').hidden = false;
+      } else {
+        $('v-pam').textContent = '—'; setPill($('s-pam'), null); drawBar('pam', 0, 1, null);
+      }
+    }
+    var fcv = vital('fc', f[1], f[2], 'lpm');
+    var frv = vital('fr', f[3], f[4], 'rpm');
+
+    var pat = [];
+    if (pas !== null && pad !== null) pat.push('PA ' + fmtAge(pas) + '/' + fmtAge(pad) + ' mmHg');
+    if (pam !== null) pat.push('PAM ' + fmt(pam) + ' mmHg');
+    if (fcv !== null) pat.push('FC ' + fmtAge(fcv) + ' lpm');
+    if (frv !== null) pat.push('FR ' + fmtAge(frv) + ' rpm');
+    copyText = 'Valores normales para ' + age.label + ': ' + lines.join(' ') + (pat.length ? ' Paciente: ' + pat.join(', ') + '.' : '');
+    $('copyrow').hidden = false;
+    if (!$('copy-box').hidden) $('copy-box').value = copyText;
+  }
+
+  /* ---------- Crecimiento OMS ---------- */
+  var NAMES = {
+    wfa: 'Peso para la edad', lhfa: ['Longitud para la edad', 'Talla para la edad'],
+    wflh: ['Peso para la longitud', 'Peso para la talla'], bmi: 'IMC para la edad'
+  };
+  function indName(key, days){
+    var n = NAMES[key];
+    return Array.isArray(n) ? n[Growth.roundHalfUp(days) < 731 ? 0 : 1] : n;
+  }
+  function niceStep(span, target){
+    var raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  }
+  function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  /* Dibuja una curva OMS en SVG.
+     o: {xs:[], lmsOf:function(x), zs:[], xMin, xMax, xTicks:[], xLabel, yUnit, px, py, pyLabel} */
+  function chartSVG(o){
+    var W = 340, H = 242, L = 34, R = 26, Tp = 22, B = 30;
+    var curves = o.zs.map(function(z){
+      return o.xs.map(function(x){ var lms = o.lmsOf(x); return lms ? [x, Growth.valueAt(lms, z)] : null; }).filter(Boolean);
+    });
+    var yMin = Infinity, yMax = -Infinity;
+    curves.forEach(function(c){ c.forEach(function(p){ if (p[1] < yMin) yMin = p[1]; if (p[1] > yMax) yMax = p[1]; }); });
+    if (o.py != null && o.px >= o.xMin && o.px <= o.xMax){ yMin = Math.min(yMin, o.py); yMax = Math.max(yMax, o.py); }
+    var step = niceStep(yMax - yMin, 6);
+    yMin = Math.floor(yMin / step) * step; yMax = Math.ceil(yMax / step) * step;
+    var X = function(x){ return L + (x - o.xMin) / (o.xMax - o.xMin) * (W - L - R); };
+    var Y = function(y){ return H - B - (y - yMin) / (yMax - yMin) * (H - B - Tp); };
+    var path = function(c){ return c.map(function(p, i){ return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(''); };
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.aria) + '">';
+    // cuadrícula y ejes
+    for (var y = yMin; y <= yMax + 1e-9; y += step){
+      var yy = Y(y).toFixed(1);
+      s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+      s += '<text x="' + (L - 5) + '" y="' + (+yy + 3.5) + '" text-anchor="end">' + fmt(y, step < 1 ? 1 : 0) + '</text>';
+    }
+    o.xTicks.forEach(function(x){
+      var xx = X(x).toFixed(1);
+      s += '<line class="grid" x1="' + xx + '" x2="' + xx + '" y1="' + Tp + '" y2="' + (H - B) + '"/>';
+      s += '<text x="' + xx + '" y="' + (H - B + 13) + '" text-anchor="middle">' + fmtAge(x) + '</text>';
+    });
+    s += '<text x="' + ((L + W - R) / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + esc(o.xLabel) + '</text>';
+    s += '<text x="' + (L - 5) + '" y="11" text-anchor="end">' + esc(o.yUnit) + '</text>';
+    // banda normal: de −2 a +2 Z, o de −2 a +1 Z donde +1 ya es riesgo
+    var iNeg2 = o.zs.indexOf(-2), iUp = o.zs.indexOf(1) >= 0 ? o.zs.indexOf(1) : o.zs.indexOf(2);
+    if (iNeg2 >= 0 && iUp >= 0){
+      var up = curves[iUp], dn = curves[iNeg2].slice().reverse();
+      s += '<path class="band" d="' + path(up) + dn.map(function(p){ return 'L' + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('') + 'Z"/>';
+    }
+    // curvas
+    var labels = [];
+    o.zs.forEach(function(z, i){
+      var c = curves[i], a = Math.abs(z);
+      s += '<path class="c' + a + '" d="' + path(c) + '"/>';
+      var last = c[c.length - 1];
+      labels.push({ a: a, t: (z > 0 ? '+' + z : z < 0 ? '−' + a : '0'), x: X(last[0]) + 3, y: Y(last[1]) + 3.5 });
+    });
+    // separa las etiquetas de Z que quedan encimadas
+    labels.sort(function(p, q){ return p.y - q.y; });
+    for (var k = 1; k < labels.length; k++){ if (labels[k].y - labels[k - 1].y < 9) labels[k].y = labels[k - 1].y + 9; }
+    labels.forEach(function(lb){ s += '<text class="zl zl' + lb.a + '" x="' + lb.x.toFixed(1) + '" y="' + lb.y.toFixed(1) + '">' + lb.t + '</text>'; });
+    // paciente
+    if (o.py != null && o.px >= o.xMin && o.px <= o.xMax){
+      var px = X(o.px), py = Y(o.py);
+      s += '<line class="guide" x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + py.toFixed(1) + '" y2="' + (H - B) + '"/>';
+      s += '<line class="guide" x1="' + L + '" x2="' + px.toFixed(1) + '" y1="' + py.toFixed(1) + '" y2="' + py.toFixed(1) + '"/>';
+      s += '<circle class="pt" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="5.5"/>';
+      var right = px < (W - R - 60);
+      s += '<text class="ptlabel" x="' + (px + (right ? 8 : -8)).toFixed(1) + '" y="' + (py - 8).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(o.pyLabel) + '</text>';
+    }
+    return s + '</svg>';
+  }
+  function range(a, b, step){ var r = []; for (var x = a; x <= b + 1e-9; x += step) r.push(Math.round(x * 1000) / 1000); return r; }
+
+  // Arma la definición de la gráfica para un indicador
+  function chartDef(res, key, sex, age, body){
+    var d = Growth.roundHalfUp(age.days), it = res[key];
+    var unit = key === 'lhfa' ? 'cm' : (key === 'bmi' ? 'kg/m²' : 'kg');
+    var dec = key === 'lhfa' ? 1 : (key === 'bmi' ? 1 : 1);
+    var o = { zs: key === 'wflh' || key === 'bmi' ? [-3, -2, 0, 1, 2, 3] : [-3, -2, 0, 2, 3], yUnit: unit };
+    o.pyLabel = it.value != null ? fmt(it.value, dec) + ' ' + unit : '';
+    o.py = it.value != null ? it.value : null;
+    if (key === 'wflh'){
+      var tab = it.tab, lo = tab === 'wfl' ? 45 : 65, hi = tab === 'wfl' ? 110 : 120;
+      o.xMin = lo; o.xMax = hi; o.xs = range(lo, hi, 0.5);
+      o.xTicks = range(Math.ceil(lo / 10) * 10, hi, 10);
+      o.xLabel = tab === 'wfl' ? 'Longitud (cm)' : 'Talla (cm)';
+      o.lmsOf = function(x){ return Growth.lmsInterp(tab, sex, (x - lo) * 10); };
+      o.px = body.t;
+      o.range = tab === 'wfl' ? '45 a 110 cm' : '65 a 120 cm';
+    } else if (d <= 1826){
+      var tabA = { wfa: 'wfa', lhfa: 'lhfa', bmi: 'bmi' }[key];
+      if (d < 731){
+        o.xMin = 0; o.xMax = 24; o.xs = range(0, 24, 0.25); o.xTicks = range(0, 24, 2);
+        o.lmsOf = function(x){ return Growth.lmsAt(tabA, sex, Math.min(730, Math.round(x * DPM))); };
+        o.range = '0 a 2 años';
+      } else {
+        o.xMin = 24; o.xMax = 60; o.xs = range(24, 60, 0.5); o.xTicks = range(24, 60, 6);
+        o.lmsOf = function(x){ return Growth.lmsAt(tabA, sex, Math.max(731, Math.min(1826, Math.round(x * DPM)))); };
+        o.range = '2 a 5 años';
+      }
+      o.xLabel = 'Edad (meses)';
+      o.px = age.months;
+    } else {
+      var t07 = { wfa: 'wfa07', lhfa: 'hfa07', bmi: 'bfa07' }[key];
+      var maxY = key === 'wfa' ? 10 : 19;
+      o.xMin = 5; o.xMax = maxY; o.xs = range(5, maxY, 1 / 12);
+      o.xTicks = key === 'wfa' ? range(5, 10, 1) : range(5, 19, 2);
+      o.lmsOf = function(x){ return Growth.lmsInterp(t07, sex, Math.min(x * 12 - 60, maxY * 12 - 60)); };
+      o.xLabel = 'Edad (años)';
+      o.px = age.months / 12;
+      o.range = key === 'wfa' ? '5 a 10 años' : '5 a 19 años';
+    }
+    o.aria = indName(key, age.days) + ', curvas de la OMS';
+    return o;
+  }
+
+  function findings(res){
+    var f = [], notes = [];
+    var r06 = res.ref === '2006';
+    function z(k){ return res[k] && res[k].z != null ? res[k].z : null; }
+    if (r06){
+      var ak = z('wflh') != null ? 'wflh' : 'bmi', za = z(ak);
+      var aName = ak === 'wflh' ? 'peso para la ' + (res.wflh.tab === 'wfl' ? 'longitud' : 'talla') : 'IMC para la edad';
+      if (za != null){
+        if (za < -3) f.push(['high', 'Desnutrición aguda severa', 'Emaciación severa: ' + aName + ' por debajo de −3 Z.']);
+        else if (za < -2) f.push(['warn', 'Desnutrición aguda moderada', 'Emaciación: ' + aName + ' entre −2 y −3 Z.']);
+        else if (za > 3) f.push(['high', 'Obesidad', aName.charAt(0).toUpperCase() + aName.slice(1) + ' por encima de +3 Z.']);
+        else if (za > 2) f.push(['warn', 'Sobrepeso', aName.charAt(0).toUpperCase() + aName.slice(1) + ' entre +2 y +3 Z.']);
+        else if (za > 1) f.push(['info', 'Riesgo de sobrepeso', aName.charAt(0).toUpperCase() + aName.slice(1) + ' entre +1 y +2 Z.']);
+      }
+      var zl = z('lhfa');
+      if (zl != null){
+        if (zl < -3) f.push(['high', 'Desnutrición crónica severa', 'Talla baja severa: talla para la edad por debajo de −3 Z.']);
+        else if (zl < -2) f.push(['warn', 'Desnutrición crónica', 'Talla baja: talla para la edad entre −2 y −3 Z.']);
+      }
+      var zw = z('wfa');
+      if (zw != null){
+        if (zw < -3) f.push(['high', 'Desnutrición global severa', 'Bajo peso severo: peso para la edad por debajo de −3 Z.']);
+        else if (zw < -2) f.push(['warn', 'Desnutrición global', 'Bajo peso: peso para la edad entre −2 y −3 Z.']);
+        else if (zw > 1 && (za == null || za <= 1)) notes.push('El peso para la edad está por encima de +1 Z. La OMS indica valorarlo con el peso para la talla o el IMC' + (za != null ? ', que aquí están en rango normal.' : '.'));
+      }
+    } else {
+      var zb = z('bmi');
+      if (zb != null){
+        if (zb < -3) f.push(['high', 'Delgadez severa', 'IMC para la edad por debajo de −3 Z.']);
+        else if (zb < -2) f.push(['warn', 'Delgadez', 'IMC para la edad entre −2 y −3 Z.']);
+        else if (zb > 2) f.push(['high', 'Obesidad', 'IMC para la edad por encima de +2 Z.']);
+        else if (zb > 1) f.push(['warn', 'Sobrepeso', 'IMC para la edad entre +1 y +2 Z.']);
+      }
+      var zl2 = z('lhfa');
+      if (zl2 != null){
+        if (zl2 < -3) f.push(['high', 'Talla baja severa', 'Talla para la edad por debajo de −3 Z (desnutrición crónica severa).']);
+        else if (zl2 < -2) f.push(['warn', 'Talla baja', 'Talla para la edad entre −2 y −3 Z (desnutrición crónica).']);
+      }
+      var zw2 = z('wfa');
+      if (zw2 != null){
+        if (zw2 < -3) f.push(['high', 'Bajo peso severo', 'Peso para la edad por debajo de −3 Z.']);
+        else if (zw2 < -2) f.push(['warn', 'Bajo peso', 'Peso para la edad entre −2 y −3 Z.']);
+        else if (zw2 > 1 && (zb == null || zb <= 1)) notes.push('El peso para la edad está por encima de +1 Z. La OMS indica valorarlo con el IMC para la edad' + (zb != null ? ', que aquí está en rango normal.' : '.'));
+      }
+    }
+    if (z('lhfa') != null && z('lhfa') > 3) notes.push('Talla muy alta para la edad: rara vez es un problema; si es muy marcada, descartar un trastorno endocrino.');
+    return { f: f, notes: notes };
+  }
+
+  function renderGrowth(age, sex, body){
+    var box = $('growth');
+    if (age.empty || age.bad || !age.child){ box.hidden = true; return; }
+    box.hidden = false;
+    var gs = sex === 'F' ? '2' : '1';
+    var who = (sex === 'F' ? 'Niña' : 'Niño') + ' de ' + age.label;
+    var dx = $('g-dx'), rowsEl = $('g-rows'), notesEl = $('g-notes'), charts = $('g-charts');
+    if (omsState !== 'ok'){
+      $('g-sub').textContent = who;
+      dx.innerHTML = omsState === 'loading'
+        ? '<p class="action info">Cargando las tablas de la OMS…</p>'
+        : '<p class="action high">No se pudieron cargar las tablas de la OMS (archivo oms.json).<small>Revisa que oms.json esté subido junto a index.html.</small></p>';
+      rowsEl.innerHTML = ''; notesEl.innerHTML = ''; charts.innerHTML = '';
+      return;
+    }
+    var w = valid(body.p) ? body.p : null, h = valid(body.t) ? body.t : null;
+    var res = Growth.assess(gs, age.days, w, h);
+    $('g-sub').textContent = who + ' · ' + (res.ref === '2006' ? 'Patrones de Crecimiento OMS 2006' : 'Referencia de Crecimiento OMS 2007');
+
+    // Diagnóstico
+    var fd = findings(res), html = '';
+    var any = ['wfa','lhfa','wflh','bmi'].some(function(k){ return res[k].z != null; });
+    if (!any){
+      html = '<p class="action info">Escribe el peso y la talla para la valoración nutricional.</p>';
+    } else if (!fd.f.length){
+      html = '<p class="action ok">Estado nutricional normal<small>Todos los indicadores calculados están en el rango normal para su edad y sexo.</small></p>';
+    } else {
+      fd.f.forEach(function(x){ html += '<p class="action ' + x[0] + '">' + x[1] + '<small>' + x[2] + '</small></p>'; });
+    }
+    dx.innerHTML = html;
+
+    // Tabla resumen
+    var rows = '', valFmt = { wfa: function(v){ return fmt(v, 1) + ' kg'; }, lhfa: function(v){ return fmt(v, 1) + ' cm'; }, wflh: function(v){ return fmt(v, 1) + ' kg'; }, bmi: function(v){ return fmt(v, 1) + ' kg/m²'; } };
+    ['wfa','lhfa','wflh','bmi'].forEach(function(k){
+      var it = res[k], name = indName(k, age.days), val, zcell = '', pill = '';
+      if (it.na === 'edad'){
+        val = k === 'wfa' ? 'Después de los 10 años la OMS usa el IMC para la edad.' : 'Solo hasta los 5 años; usa el IMC para la edad.';
+        pill = '<span class="pill none">No aplica</span>';
+      } else if (it.na === 'rango'){
+        val = 'La tabla va de ' + it.lo + ' a ' + it.hi + ' cm.';
+        pill = '<span class="pill none">Fuera de la tabla</span>';
+      } else if (it.value == null || it.z == null){
+        val = (k === 'wfa' || (k !== 'lhfa' && w == null && h != null)) ? 'Falta el peso'
+          : (k === 'lhfa' || w != null) ? 'Falta la talla' : 'Falta peso y talla';
+      } else {
+        val = valFmt[k](it.value);
+        var c = Growth.classify(k, it.z, res.ref);
+        zcell = '<div class="gz"><b>' + fmtZ(it.z) + '</b><span>Z · ' + fmtP(it.p) + '</span></div>';
+        pill = '<span class="pill ' + c[0] + '">' + c[1] + '</span>';
+      }
+      rows += '<div class="grow"><span class="gname">' + name + '</span>' + zcell + '<span class="gval">' + val + '</span>' + pill + '</div>';
+    });
+    rowsEl.innerHTML = rows;
+
+    var notes = fd.notes.map(function(n){ return '<p class="tiny">' + n + '</p>'; }).join('');
+    notes += '<p class="tiny">' + (Growth.roundHalfUp(age.days) < 731 ? 'Menor de 2 años: se usa longitud acostado.' : (res.ref === '2006' ? 'Desde los 2 años se usa talla de pie.' : 'Talla de pie.')) +
+      ' Si hay edema, los indicadores de peso no son válidos.' + ($('u-f').checked ? '' : ' Con fecha de nacimiento el cálculo es exacto al día.') + '</p>';
+    notesEl.innerHTML = notes;
+
+    // Gráficas
+    var out = '';
+    ['wfa','lhfa','wflh','bmi'].forEach(function(k){
+      var it = res[k];
+      if (it.na || !it.lms) return;
+      var o = chartDef(res, k, gs, age, body);
+      var c = it.z != null ? Growth.classify(k, it.z, res.ref) : null;
+      var unit = k === 'lhfa' ? 'cm' : (k === 'bmi' ? 'kg/m²' : 'kg');
+      var p = function(z){ return fmt(Growth.valueAt(it.lms, z), 1); };
+      var info = '';
+      if (k === 'wflh'){
+        var lowW = Growth.valueAt(it.lms, -2), hiW = Growth.valueAt(it.lms, 1);
+        info = '<div class="rows">' +
+          '<div class="row"><span class="k">Peso mediano para ' + fmt(body.t, 1) + ' cm</span><span class="v">' + p(0) + ' kg</span></div>' +
+          '<div class="row"><span class="k">Peso normal para su ' + (it.tab === 'wfl' ? 'longitud' : 'talla') + '<small>Z −2 a +1</small></span><span class="v">' + fmt(lowW, 1) + ' – ' + fmt(hiW, 1) + ' kg</span></div>';
+        if (w != null && w < lowW) info += '<div class="row"><span class="k">Le falta para llegar a Z −2</span><span class="v">' + fmt(lowW - w, 1) + ' kg</span></div>';
+        if (w != null && w > hiW) info += '<div class="row"><span class="k">Le sobra sobre Z +1</span><span class="v">' + fmt(w - hiW, 1) + ' kg</span></div>';
+        info += '</div>';
+      } else {
+        info = '<div class="rows">' +
+          '<div class="row"><span class="k">Mediana para su edad<small>Z 0</small></span><span class="v">' + p(0) + ' ' + unit + '</span></div>' +
+          '<div class="row"><span class="k">Rango de −2 a +2 Z</span><span class="v">' + p(-2) + ' – ' + p(2) + ' ' + unit + '</span></div>' +
+          '</div>';
+      }
+      out += '<div class="card chartcard">' +
+        '<div class="card-head"><h2>' + indName(k, age.days) + '</h2>' + (c ? '<span class="pill ' + c[0] + '">' + c[1] + '</span>' : '') + '</div>' +
+        '<p class="sub">' + (sex === 'F' ? 'Niñas' : 'Niños') + ' · ' + o.range + (it.z != null ? ' · Z ' + fmtZ(it.z) + ' · ' + fmtP(it.p) : '') + '</p>' +
+        chartSVG(o) +
+        '<div class="legend"><span><i class="l0"></i>Mediana</span>' + (o.zs.indexOf(1) >= 0 ? '<span><i class="l1"></i>+1 Z</span>' : '') + '<span><i class="l2"></i>±2 Z</span><span><i class="l3"></i>±3 Z</span><span><i class="lp"></i>Paciente</span></div>' +
+        info + '</div>';
+    });
+    charts.innerHTML = out;
+  }
+
+  /* ---------- Peso y talla (adultos) y superficie corporal ---------- */
+  function row(k, v, small){
+    return '<div class="row"><span class="k">' + k + (small ? '<small>' + small + '</small>' : '') + '</span><span class="v">' + v + '</span></div>';
+  }
+  function imcCat(i){
+    if (i < 16) return ['low','Delgadez severa'];
+    if (i < 17) return ['low','Delgadez moderada'];
+    if (i < 18.5) return ['low','Delgadez leve'];
+    if (i < 25) return ['ok','Peso normal'];
+    if (i < 30) return ['warn','Sobrepeso'];
+    if (i < 35) return ['high','Obesidad grado I'];
+    if (i < 40) return ['high','Obesidad grado II'];
+    return ['high','Obesidad grado III'];
+  }
+
+  function renderBody(age, sex, body){
+    var p = body.p, t = body.t, known = !(age.empty || age.bad);
+    var child = known ? age.child : false;
+    $('imc-card').hidden = child;
+    $('pi-card').hidden = child;
+    var imcV = $('imc-v'), imcP = $('imc-p'), scale = $('imc-scale'), act = $('imc-action'), note = $('imc-note');
+    act.hidden = true;
+
+    if (!child){
+      if (valid(p) && valid(t)){
+        var h = t / 100, imc = p / (h * h), imcR = Math.round(imc * 10) / 10;
+        imcV.textContent = fmt(imcR);
+        if (!known){
+          setPill(imcP, null); scale.hidden = true;
+          note.textContent = 'Escribe la edad para interpretar el IMC.';
+        } else {
+          var c = imcCat(imcR);
+          setPill(imcP, c[0], c[1]);
+          var pos = Math.max(0, Math.min(100, (imcR - 12) / 33 * 100));
+          $('imc-mark').style.left = pos.toFixed(2) + '%';
+          scale.hidden = false;
+          var lo = 18.5 * h * h, hi = 24.9 * h * h;
+          if (imcR < 18.5){ act.className = 'action low'; act.textContent = 'Debe subir ' + fmt(lo - p) + ' kg para llegar al peso saludable (' + fmt(lo) + ' kg).'; }
+          else if (imcR > 24.9){ act.className = 'action ' + c[0]; act.textContent = 'Debe bajar ' + fmt(p - hi) + ' kg para llegar al peso saludable (' + fmt(hi) + ' kg).'; }
+          else { act.className = 'action ok'; act.textContent = 'Está en su peso saludable.'; }
+          act.hidden = false;
+          note.textContent = 'IMC = peso / talla². Clasificación de la OMS para adultos.';
+        }
+      } else {
+        imcV.textContent = '—'; setPill(imcP, null); scale.hidden = true;
+        note.textContent = 'Escribe peso y talla para calcular el IMC.';
+      }
+
+      var rows = $('pi-rows'), piNote = $('pi-note'), html = '';
+      if (!known){
+        rows.innerHTML = ''; piNote.textContent = 'Escribe la edad para calcular el peso ideal.';
+      } else if (valid(t)){
+        var hh = (t / 100) * (t / 100);
+        var lo2 = 18.5 * hh, hi2 = 24.9 * hh, ideal = 22 * hh;
+        var devine = (sex === 'M' ? 50 : 45.5) + 0.91 * (t - 152.4);
+        html += row('Rango de peso saludable', fmt(lo2) + ' – ' + fmt(hi2) + ' kg', 'IMC 18,5 a 24,9');
+        html += row('Peso ideal', fmt(ideal) + ' kg', 'IMC 22');
+        if (devine > 0) html += row('Peso ideal (Devine)', fmt(devine) + ' kg', 'Para dosis y ventilación');
+        if (valid(p)){
+          var d2 = p - ideal;
+          html += row('Diferencia con su peso', (Math.abs(d2) < 0.05 ? 'Igual al ideal' : fmt(Math.abs(d2)) + ' kg ' + (d2 > 0 ? 'por encima' : 'por debajo')));
+        }
+        rows.innerHTML = html;
+        piNote.textContent = t < 152.4 ? 'La fórmula de Devine es menos precisa en tallas menores de 152 cm.' : '';
+      } else {
+        rows.innerHTML = ''; piNote.textContent = 'Escribe la talla para calcular el peso ideal.';
+      }
+    }
+
+    var scV = $('sc-v'), scF = $('sc-f'), scAlt = $('sc-alt');
+    scAlt.hidden = true;
+    if (!known){
+      scV.textContent = '—'; scF.textContent = 'Escribe la edad para elegir la fórmula.';
+    } else if (child){
+      if (valid(p)){
+        var sc = p < 10 ? (4 * p + 9) / 100 : (4 * p + 7) / (p + 90);
+        scV.textContent = fmt(sc, 2);
+        scF.innerHTML = p < 10
+          ? 'Fórmula pediátrica, menos de 10 kg: <b>(peso × 4 + 9) / 100</b>'
+          : 'Fórmula pediátrica, 10 kg o más: <b>(peso × 4 + 7) / (peso + 90)</b>';
+        if (valid(t)){
+          scAlt.textContent = 'Con talla (Mosteller): ' + fmt(Math.sqrt(t * p / 3600), 2) + ' m²';
+          scAlt.hidden = false;
+        }
+      } else { scV.textContent = '—'; scF.textContent = 'Escribe el peso para calcular la superficie corporal.'; }
+    } else {
+      if (valid(p) && valid(t)){
+        scV.textContent = fmt(Math.sqrt(t * p / 3600), 2);
+        scF.innerHTML = 'Fórmula de Mosteller para adultos: <b>√(talla en cm × peso en kg / 3600)</b>';
+      } else { scV.textContent = '—'; scF.textContent = 'Escribe peso y talla para calcular la superficie corporal.'; }
+    }
+  }
+
+  function update(){
+    var sex = radio('sexo'), age = getAge(), body = getBody();
+    var who = $('who');
+    if (age.empty){ who.innerHTML = '<span class="sub">Escribe la edad del paciente.</span>'; }
+    else if (age.bad){ who.innerHTML = '<span class="sub">Revisa la edad.</span>'; }
+    else {
+      var person = age.child ? (sex === 'F' ? 'Niña' : 'Niño') : (sex === 'F' ? 'Mujer' : 'Hombre');
+      if (age.child && age.years >= 12) person = (sex === 'F' ? 'Adolescente mujer' : 'Adolescente hombre');
+      who.innerHTML = '<span class="tag">' + (age.child ? 'Pediátrico' : 'Adulto') + '</span><span>' + person + ' de ' + age.label + '</span>';
+    }
+    var infant = !(age.empty || age.bad) && age.days < 731;
+    $('l-talla').textContent = infant ? 'Longitud' : 'Talla';
+    $('t-pt').textContent = (!(age.empty || age.bad) && age.child) ? 'Crecimiento' : 'Peso y talla';
+    var err = $('err');
+    err.textContent = body.errs.join(' ');
+    err.hidden = body.errs.length === 0;
+    renderVitals(age, sex);
+    renderGrowth(age, sex, body);
+    renderBody(age, sex, body);
+  }
+
+  // Unidad de edad: número o fecha de nacimiento
+  function syncUnit(){
+    var u = radio('unidad'), isDate = u === 'f';
+    $('edad').hidden = isDate; $('fnac').hidden = !isDate;
+    $('edad').placeholder = { d: 'Edad en días', m: 'Edad en meses', a: 'Edad en años' }[u] || '';
+    var t = new Date(), mm = ('0' + (t.getMonth() + 1)).slice(-2), dd = ('0' + t.getDate()).slice(-2);
+    $('fnac').max = t.getFullYear() + '-' + mm + '-' + dd;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="unidad"]'), function(r){ r.addEventListener('change', syncUnit); });
+  syncUnit();
+
+  // Pestañas
+  var tabs = [$('t-sv'), $('t-pt')];
+  function show(i){
+    tabs.forEach(function(t, j){
+      t.setAttribute('aria-selected', String(i === j));
+      t.tabIndex = i === j ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = i !== j;
+    });
+  }
+  tabs.forEach(function(t, i){
+    t.addEventListener('click', function(){ show(i); });
+    t.addEventListener('keydown', function(e){
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ var n = i === 0 ? 1 : 0; show(n); tabs[n].focus(); }
+    });
+  });
+  show(0);
+
+  // Copiar para el expediente
+  $('copy').addEventListener('click', function(){
+    var msg = $('copy-msg'), box = $('copy-box');
+    function fallback(){
+      box.value = copyText; box.hidden = false; box.focus(); box.select();
+      msg.textContent = 'Selecciona el texto y cópialo.';
+    }
+    try {
+      navigator.clipboard.writeText(copyText).then(function(){ msg.textContent = 'Copiado.'; box.hidden = true; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  var app = document.querySelector('.app');
+  app.addEventListener('input', function(){ $('copy-msg').textContent = ''; update(); });
+  app.addEventListener('change', update);
+  $('clear').addEventListener('click', function(){
+    ['edad','peso','talla','v-pas','v-pad','v-fc','v-fr'].forEach(function(id){ $(id).value = ''; });
+    $('fnac').value = '';
+    $('copy-box').hidden = true; $('copy-msg').textContent = '';
+    update();
+    ($('u-f').checked ? $('fnac') : $('edad')).focus();
+  });
+
+  update();
+
+  // Tablas OMS
+  fetch('oms.json').then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){ Growth.setData(d); omsState = 'ok'; update(); })
+    .catch(function(){ omsState = 'error'; update(); });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  // Cuando llega una versión nueva, recarga una sola vez para mostrarla
+  var teniaVersion = !!navigator.serviceWorker.controller, recargada = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (teniaVersion && !recargada){ recargada = true; location.reload(); }
+  });
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(function(r){ r.update(); }).catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
